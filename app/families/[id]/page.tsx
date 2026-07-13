@@ -356,7 +356,7 @@ export default function FamilyDetailPage({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <BackButton label="← Back to families" className="self-start" />
+      <BackButton label="← Back to families" href="/families" className="self-start" />
 
       <Suspense
         fallback={

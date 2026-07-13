@@ -55,15 +55,16 @@ async function EditRecipeForm({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function EditRecipePage({
+export default async function EditRecipePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   return (
     <div className="max-w-2xl">
       <div className="mb-8">
-        <BackButton label="← Back to recipe" />
+        <BackButton label="← Back to recipe" href={`/recipes/${id}`} />
         <h1 className="font-display text-3xl font-bold text-foreground mt-3">
           Edit Recipe
         </h1>
