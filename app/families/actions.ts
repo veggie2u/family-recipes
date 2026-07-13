@@ -156,14 +156,44 @@ export async function declineInvitation(memberId: string) {
   if (member?.family_id) revalidatePath(`/families/${member.family_id}`);
 }
 
+async function isActiveFamilyMember(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  familyId: string,
+  userId: string
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("family_members")
+    .select("id")
+    .eq("family_id", familyId)
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .maybeSingle();
+  return !!data;
+}
+
 export async function addCookbookToFamily(familyId: string, cookbookId: string) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/auth/login");
+  const userId = claims.claims.sub;
+
+  if (!(await isActiveFamilyMember(supabase, familyId, userId))) {
+    throw new Error("You must be a member of this family to add cookbooks to it");
+  }
+
+  const { data: cookbook } = await supabase
+    .from("cookbooks")
+    .select("is_public, created_by")
+    .eq("id", cookbookId)
+    .single();
+
+  if (!cookbook || (!cookbook.is_public && cookbook.created_by !== userId)) {
+    throw new Error("You can only add public cookbooks, or cookbooks you created, to a family");
+  }
 
   const { error } = await supabase
     .from("family_cookbooks")
-    .insert({ family_id: familyId, cookbook_id: cookbookId });
+    .insert({ family_id: familyId, cookbook_id: cookbookId, added_by: userId });
 
   if (error) throw new Error(error.message);
 
@@ -174,12 +204,67 @@ export async function removeCookbookFromFamily(familyId: string, cookbookId: str
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims) redirect("/auth/login");
+  const userId = claims.claims.sub;
+
+  if (!(await isActiveFamilyMember(supabase, familyId, userId))) {
+    throw new Error("You must be a member of this family to remove cookbooks from it");
+  }
 
   const { error } = await supabase
     .from("family_cookbooks")
     .delete()
     .eq("family_id", familyId)
     .eq("cookbook_id", cookbookId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/families/${familyId}`);
+}
+
+export async function addRecipeToFamily(familyId: string, recipeId: string) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims) redirect("/auth/login");
+  const userId = claims.claims.sub;
+
+  if (!(await isActiveFamilyMember(supabase, familyId, userId))) {
+    throw new Error("You must be a member of this family to add recipes to it");
+  }
+
+  const { data: recipe } = await supabase
+    .from("recipes")
+    .select("is_public, created_by")
+    .eq("id", recipeId)
+    .single();
+
+  if (!recipe || (!recipe.is_public && recipe.created_by !== userId)) {
+    throw new Error("You can only add public recipes, or recipes you created, to a family");
+  }
+
+  const { error } = await supabase
+    .from("family_recipes")
+    .insert({ family_id: familyId, recipe_id: recipeId });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/families/${familyId}`);
+}
+
+export async function removeRecipeFromFamily(familyId: string, recipeId: string) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  if (!claims?.claims) redirect("/auth/login");
+  const userId = claims.claims.sub;
+
+  if (!(await isActiveFamilyMember(supabase, familyId, userId))) {
+    throw new Error("You must be a member of this family to remove recipes from it");
+  }
+
+  const { error } = await supabase
+    .from("family_recipes")
+    .delete()
+    .eq("family_id", familyId)
+    .eq("recipe_id", recipeId);
 
   if (error) throw new Error(error.message);
 

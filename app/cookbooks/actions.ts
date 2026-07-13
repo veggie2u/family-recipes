@@ -105,6 +105,39 @@ export async function deleteCookbook(id: string) {
   redirect("/cookbooks");
 }
 
+export async function canEditCookbook(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  cookbookId: string,
+  userId: string
+): Promise<boolean> {
+  const { data: cookbook } = await supabase
+    .from("cookbooks")
+    .select("created_by")
+    .eq("id", cookbookId)
+    .single();
+
+  if (!cookbook) return false;
+  if (cookbook.created_by === userId) return true;
+
+  const { data: familyCookbooks } = await supabase
+    .from("family_cookbooks")
+    .select("family_id")
+    .eq("cookbook_id", cookbookId);
+
+  const familyIds = familyCookbooks?.map((fc) => fc.family_id) ?? [];
+  if (familyIds.length === 0) return false;
+
+  const { data: membership } = await supabase
+    .from("family_members")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .in("family_id", familyIds)
+    .limit(1);
+
+  return (membership?.length ?? 0) > 0;
+}
+
 export async function addRecipeToCookbook(cookbookId: string, recipeId: string) {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
@@ -112,14 +145,19 @@ export async function addRecipeToCookbook(cookbookId: string, recipeId: string) 
 
   const userId = claims.claims.sub;
 
-  const { data: cookbook } = await supabase
-    .from("cookbooks")
-    .select("id")
-    .eq("id", cookbookId)
-    .eq("created_by", userId)
+  if (!(await canEditCookbook(supabase, cookbookId, userId))) {
+    throw new Error("Cookbook not found or access denied");
+  }
+
+  const { data: recipe } = await supabase
+    .from("recipes")
+    .select("is_public, created_by")
+    .eq("id", recipeId)
     .single();
 
-  if (!cookbook) throw new Error("Cookbook not found or access denied");
+  if (!recipe || (!recipe.is_public && recipe.created_by !== userId)) {
+    throw new Error("You can only add public recipes, or recipes you created, to a cookbook");
+  }
 
   const { error } = await supabase
     .from("cookbook_recipes")
@@ -138,14 +176,9 @@ export async function removeRecipeFromCookbook(cookbookId: string, recipeId: str
 
   const userId = claims.claims.sub;
 
-  const { data: cookbook } = await supabase
-    .from("cookbooks")
-    .select("id")
-    .eq("id", cookbookId)
-    .eq("created_by", userId)
-    .single();
-
-  if (!cookbook) throw new Error("Cookbook not found or access denied");
+  if (!(await canEditCookbook(supabase, cookbookId, userId))) {
+    throw new Error("Cookbook not found or access denied");
+  }
 
   const { error } = await supabase
     .from("cookbook_recipes")

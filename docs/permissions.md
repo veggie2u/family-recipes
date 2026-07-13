@@ -60,17 +60,25 @@
 
 [//]: # (- Each page in the authenticated persona can view what the public persona can)
 
+### Editing & collaboration
+- Editing a recipe or cookbook (its own fields — title, description, ingredients, public/private, etc.) is always creator-only. Being a member of a family that a recipe/cookbook belongs to does not grant edit rights over the item itself.
+- Any active member of a family can link an existing recipe or cookbook into that family, and can add a recipe into a cookbook shared with that family, provided:
+  - the recipe/cookbook is public, OR
+  - the acting member is its creator
+- A member cannot re-share private content into a family beyond what its creator chose to share. Example: recipe R is private and belongs to Family A (because a member of A added it, or the creator did). A user who belongs to both Family A and Family B can see R (via A), but cannot add R to Family B unless they are R's creator.
+- Visibility stays a simple binary — public or private. Private means visible to the creator plus members of any family the item has been linked to. There is no separate "family" visibility tier; the rule above governs who may *link* an item to a new family, not who may *see* it.
+
 ### feed
 - Search global public recipes, cookbooks, families, users, tags
 - Ranked/sorted infinite scroll including:
-  - public recipes
-    -         ^ of a family I belong to
+  - Public recipes
+  - Private recipes belonging to a family I belong to
 - Ranked/sorted infinite scroll including:
-  - public cookbooks
-    -         ^ of a family I belong to
+  - Public cookbooks
+  - Private cookbooks belonging to a family I belong to
 - Ranked/sorted infinite scroll including:
-  - public families
-  -           ^ of a family I belong to
+  - Public families
+  - Families I belong to (public or private)
 
 ### dashboard -> my profile
 Should also see:
