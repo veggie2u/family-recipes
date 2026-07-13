@@ -361,7 +361,7 @@ export default function PublicCookbookDetailPage({
 }) {
   return (
     <div className="max-w-4xl flex flex-col gap-6">
-      <BackButton label="← Back to cookbooks" />
+      <BackButton label="← Back to cookbooks" href="/cookbooks" />
       <Suspense fallback={<CookbookDetailSkeleton />}>
         <CookbookDetailContent params={params} />
       </Suspense>

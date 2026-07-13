@@ -20,7 +20,7 @@ export default function NewRecipePage() {
   return (
     <div className="max-w-2xl">
       <div className="mb-8">
-        <BackButton label="← Back to recipes" />
+        <BackButton label="← Back to recipes" href="/recipes" />
         <h1 className="font-display text-3xl font-bold text-foreground mt-3">
           New Recipe
         </h1>

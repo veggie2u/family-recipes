@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Form,
@@ -32,13 +34,21 @@ export function FamilyForm({
   submitLabel = "Save Family",
   cancelHref,
 }: FamilyFormProps) {
+  const resolvedDefaultValues: FamilyFormValues = {
+    name: "",
+    is_public: false,
+    ...defaultValues,
+  };
+
   const form = useForm<FamilyFormValues>({
-    defaultValues: {
-      name: "",
-      is_public: false,
-      ...defaultValues,
-    },
+    defaultValues: resolvedDefaultValues,
   });
+
+  const pathname = usePathname();
+  useEffect(() => {
+    form.reset(resolvedDefaultValues);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const onSubmit = async (values: FamilyFormValues) => {
     const formData = new FormData();

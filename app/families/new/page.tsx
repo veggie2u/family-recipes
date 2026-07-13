@@ -7,7 +7,7 @@ export default function NewFamilyPage() {
   return (
     <div className="max-w-2xl">
       <div className="mb-8">
-        <BackButton label="← Back to families" />
+        <BackButton label="← Back to families" href="/families" />
         <h1 className="font-display text-3xl font-bold text-foreground mt-3">
           New Family
         </h1>

@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Form,
@@ -38,15 +40,23 @@ export function CookbookForm({
   submitLabel = "Save Cookbook",
   cancelHref,
 }: CookbookFormProps) {
+  const resolvedDefaultValues: CookbookFormValues = {
+    name: "",
+    description: "",
+    is_public: false,
+    tags: [],
+    ...defaultValues,
+  };
+
   const form = useForm<CookbookFormValues>({
-    defaultValues: {
-      name: "",
-      description: "",
-      is_public: false,
-      tags: [],
-      ...defaultValues,
-    },
+    defaultValues: resolvedDefaultValues,
   });
+
+  const pathname = usePathname();
+  useEffect(() => {
+    form.reset(resolvedDefaultValues);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   const onSubmit = async (values: CookbookFormValues) => {
     const formData = new FormData();
