@@ -5,9 +5,12 @@ import { Suspense } from "react";
 import { BackButton } from "@/components/back-button";
 import { FollowButton } from "@/components/follow-button";
 import { CookbookCard } from "@/components/cookbook-card";
+import { RecipeCard } from "@/components/recipe-card";
 import { MembersCollapsible } from "./members-collapsible";
 import AddCookbookToFamilyPanel from "@/components/add-cookbook-to-family-panel";
 import { RemoveCookbookFromFamilyButton } from "@/components/remove-cookbook-from-family-button";
+import AddRecipeToFamilyPanel from "@/components/add-recipe-to-family-panel";
+import { RemoveRecipeFromFamilyButton } from "@/components/remove-recipe-from-family-button";
 import { cn } from "@/lib/utils";
 import { acceptInvitation, declineInvitation } from "@/app/families/actions";
 import { Button } from "@/components/ui/button";
@@ -29,6 +32,15 @@ type CookbookRow = {
   created_by: string;
   cookbook_tags: Array<{ tags: { name: string } | { name: string }[] | null }>;
   cookbook_recipes: { count: number }[];
+};
+
+type RecipeRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  is_public: boolean;
+  created_by: string;
+  recipe_tags: Array<{ tags: { name: string } | { name: string }[] | null }>;
 };
 
 async function FamilyDetailContent({
@@ -55,6 +67,7 @@ async function FamilyDetailContent({
     { count: followerCount },
     { data: userFollowRow },
     { data: rawFamilyCookbooks },
+    { data: rawFamilyRecipes },
   ] = await Promise.all([
     supabase
       .from("family_members")
@@ -76,6 +89,11 @@ async function FamilyDetailContent({
     supabase
       .from("family_cookbooks")
       .select("cookbooks(id, name, description, is_public, created_by, cookbook_tags(tags(name)), cookbook_recipes(count))")
+      .eq("family_id", id)
+      .order("added_at", { ascending: false }),
+    supabase
+      .from("family_recipes")
+      .select("recipes(id, title, description, is_public, created_by, recipe_tags(tags(name)))")
       .eq("family_id", id)
       .order("added_at", { ascending: false }),
   ]);
@@ -108,14 +126,38 @@ async function FamilyDetailContent({
 
   const cookbookIdsInFamily = familyCookbooks.map((c) => c.id);
 
+  const familyRecipes = (rawFamilyRecipes ?? [])
+    .map((fr) => fr.recipes)
+    .flat()
+    .filter((r): r is NonNullable<typeof r> => r != null) as unknown as RecipeRow[];
+
+  // Hide private recipes from unauthenticated visitors
+  const visibleRecipes = userId
+    ? familyRecipes
+    : familyRecipes.filter((r) => r.is_public);
+  const hiddenPrivateRecipeCount = familyRecipes.length - visibleRecipes.length;
+
+  const recipeIdsInFamily = familyRecipes.map((r) => r.id);
+
+  // Addable set for both panels is "owned by me OR public" — matches the
+  // add-to-family authorization rule (public content by anyone, private only by its creator).
   let allUserCookbooks: { id: string; name: string; description: string | null }[] = [];
+  let allUserRecipes: { id: string; title: string; description: string | null }[] = [];
   if (isActiveMember && userId) {
-    const { data } = await supabase
-      .from("cookbooks")
-      .select("id, name, description")
-      .eq("created_by", userId)
-      .order("name");
-    allUserCookbooks = data ?? [];
+    const [{ data: cookbooksData }, { data: recipesData }] = await Promise.all([
+      supabase
+        .from("cookbooks")
+        .select("id, name, description")
+        .or(`created_by.eq.${userId},is_public.eq.true`)
+        .order("name"),
+      supabase
+        .from("recipes")
+        .select("id, title, description")
+        .or(`created_by.eq.${userId},is_public.eq.true`)
+        .order("title"),
+    ]);
+    allUserCookbooks = cookbooksData ?? [];
+    allUserRecipes = recipesData ?? [];
   }
 
   return (
@@ -242,6 +284,62 @@ async function FamilyDetailContent({
               <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" />
                 {hiddenPrivateCount} private cookbook{hiddenPrivateCount > 1 ? "s" : ""} visible to family members only.
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* Recipes */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="font-semibold text-xl text-foreground">Recipes</h2>
+          {isActiveMember && (
+            <AddRecipeToFamilyPanel
+              familyId={id}
+              allRecipes={allUserRecipes}
+              initialSelectedIds={recipeIdsInFamily}
+            />
+          )}
+        </div>
+        {visibleRecipes.length === 0 && hiddenPrivateRecipeCount === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center gap-3 border border-dashed border-border rounded-lg">
+            <p className="text-muted-foreground">
+              No recipes in this family yet.
+              {isActiveMember ? " Use the button above to add your first recipe." : ""}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {visibleRecipes.map((recipe) => {
+                const tags = recipe.recipe_tags?.flatMap(
+                  (rt: { tags: { name: string } | { name: string }[] | null }) =>
+                    Array.isArray(rt.tags) ? rt.tags.map((t) => t.name) : rt.tags ? [rt.tags.name] : []
+                ) ?? [];
+                return (
+                  <RecipeCard
+                    key={recipe.id}
+                    id={recipe.id}
+                    title={recipe.title}
+                    description={recipe.description}
+                    isPublic={recipe.is_public}
+                    isOwner={recipe.created_by === userId}
+                    tags={tags}
+                    href={`/recipes/${recipe.id}?from=family`}
+                    removeSlot={
+                      isActiveMember ? (
+                        <RemoveRecipeFromFamilyButton familyId={id} recipeId={recipe.id} />
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+            {hiddenPrivateRecipeCount > 0 && (
+              <p className="text-sm text-muted-foreground flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5" />
+                {hiddenPrivateRecipeCount} private recipe{hiddenPrivateRecipeCount > 1 ? "s" : ""} visible to family members only.
               </p>
             )}
           </>

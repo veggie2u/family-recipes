@@ -13,6 +13,7 @@ import { BackButton } from "@/components/back-button";
 import { DeleteCookbookButton } from "@/components/delete-cookbook-button";
 import AddRecipeToCookbookPanel from "@/components/add-recipe-to-cookbook-panel";
 import { RemoveRecipeFromCookbookButton } from "@/components/remove-recipe-from-cookbook-button";
+import { canEditCookbook } from "@/app/cookbooks/actions";
 import { cn } from "@/lib/utils";
 
 type RecipeRow = {
@@ -50,32 +51,11 @@ async function CookbookDetailContent({
 
   const userId = claimsData?.claims?.sub ?? null;
   const isOwner = userId === cookbook.created_by;
+  const canEdit = userId ? await canEditCookbook(supabase, id, userId) : false;
 
-  // Private cookbooks: owner always has access; family members also have access
-  if (!cookbook.is_public && !isOwner) {
-    if (!userId) notFound();
-
-    // Check if the user is an active member of any family that has this cookbook
-    const { data: familyCookbooks } = await supabase
-      .from("family_cookbooks")
-      .select("family_id")
-      .eq("cookbook_id", id);
-
-    const familyIds = familyCookbooks?.map((fc) => fc.family_id) ?? [];
-    let hasAccess = false;
-
-    if (familyIds.length > 0) {
-      const { data: membership } = await supabase
-        .from("family_members")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .in("family_id", familyIds)
-        .limit(1);
-      hasAccess = (membership?.length ?? 0) > 0;
-    }
-
-    if (!hasAccess) notFound();
+  // Private cookbooks: owner and active members of a family the cookbook belongs to have access
+  if (!cookbook.is_public && !canEdit) {
+    notFound();
   }
 
   const creatorName =
@@ -127,17 +107,17 @@ async function CookbookDetailContent({
     .flat()
     .filter((r): r is NonNullable<typeof r> => r != null) as unknown as RecipeRow[];
 
-  // Owners see all recipes; non-owners only see public ones
-  const recipes = isOwner ? allRecipes : allRecipes.filter((r) => r.is_public);
+  // Owner and family collaborators see all recipes; everyone else only sees public ones
+  const recipes = canEdit ? allRecipes : allRecipes.filter((r) => r.is_public);
   const recipeIdsInCookbook = allRecipes.map((r) => r.id);
 
-  // Fetch user's own recipes for the add-to-cookbook panel (owner only)
+  // Addable set is "owned by me OR public" — matches the add-to-cookbook authorization rule
   let allUserRecipes: { id: string; title: string; description: string | null }[] = [];
-  if (isOwner && userId) {
+  if (canEdit && userId) {
     const { data } = await supabase
       .from("recipes")
       .select("id, title, description")
-      .eq("created_by", userId)
+      .or(`created_by.eq.${userId},is_public.eq.true`)
       .order("title");
     allUserRecipes = data ?? [];
   }
@@ -264,7 +244,7 @@ async function CookbookDetailContent({
             <h2 className="font-semibold text-xl text-foreground">Recipes</h2>
             <span className="text-sm text-muted-foreground">({recipes.length})</span>
           </div>
-          {isOwner && (
+          {canEdit && (
             <AddRecipeToCookbookPanel
               cookbookId={id}
               allRecipes={allUserRecipes}
@@ -275,7 +255,7 @@ async function CookbookDetailContent({
         {recipes.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center gap-3 border border-dashed border-border rounded-lg">
             <p className="text-muted-foreground">
-              {isOwner
+              {canEdit
                 ? "No recipes in this cookbook yet. Use the button above to add your first recipe."
                 : "No public recipes in this cookbook yet."}
             </p>
@@ -332,7 +312,7 @@ async function CookbookDetailContent({
                     </div>
                   }
                   removeSlot={
-                    isOwner ? (
+                    canEdit ? (
                       <RemoveRecipeFromCookbookButton cookbookId={id} recipeId={recipe.id} />
                     ) : undefined
                   }

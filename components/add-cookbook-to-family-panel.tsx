@@ -84,7 +84,7 @@ export default function AddCookbookToFamilyPanel({ familyId, allCookbooks, initi
         />
         <div className="overflow-y-auto max-h-64">
           {allCookbooks.length === 0 ? (
-            <p className="text-sm text-muted-foreground px-2 py-3">You have no cookbooks yet.</p>
+            <p className="text-sm text-muted-foreground px-2 py-3">No cookbooks available to add.</p>
           ) : filtered.length === 0 ? (
             <p className="text-sm text-muted-foreground px-2 py-3">No cookbooks found.</p>
           ) : (

@@ -84,7 +84,7 @@ export default function AddRecipeToCookbookPanel({ cookbookId, allRecipes, initi
         />
         <div className="overflow-y-auto max-h-64">
           {allRecipes.length === 0 ? (
-            <p className="text-sm text-muted-foreground px-2 py-3">You have no recipes yet.</p>
+            <p className="text-sm text-muted-foreground px-2 py-3">No recipes available to add.</p>
           ) : filtered.length === 0 ? (
             <p className="text-sm text-muted-foreground px-2 py-3">No recipes found.</p>
           ) : (
