@@ -61,6 +61,7 @@ export async function updateSession(request: NextRequest) {
     !request.nextUrl.pathname.startsWith("/auth") &&
     !request.nextUrl.pathname.startsWith("/recipes") &&
     !request.nextUrl.pathname.startsWith("/families") &&
+    !request.nextUrl.pathname.startsWith("/cookbooks") &&
     !request.nextUrl.pathname.startsWith("/feed") &&
     !request.nextUrl.pathname.startsWith("/profile")
   ) {
